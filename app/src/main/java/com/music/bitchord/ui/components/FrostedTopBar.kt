@@ -74,6 +74,9 @@ import kotlinx.coroutines.launch
 import com.music.bitchord.R
 import com.music.bitchord.data.model.Account
 import com.music.bitchord.data.settings.AppSettings
+import com.music.bitchord.ui.oneui.OneUi
+import com.music.bitchord.ui.oneui.OneUiDimens
+import com.music.bitchord.ui.oneui.oneUiGlass
 import com.music.bitchord.ui.theme.stableStatusBarInsets
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.materials.ExperimentalHazeMaterialsApi
@@ -483,33 +486,19 @@ private fun Modifier.artworkActionEdgePadding(): Modifier = layout { measurable,
     }
 }
 
-/** The navbar's exact material choice, reusable by every floating top control. */
-@OptIn(ExperimentalHazeMaterialsApi::class)
+/** One UI 9 floating glass material for every top bar pill and back circle. */
 @Composable
 private fun artworkPageSurface(
     shape: CornerBasedShape,
     hazeState: HazeState?,
 ): Modifier {
-    val container = MaterialTheme.colorScheme.surface
     val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
-    val useLiquidGlass = LocalLiquidGlassEnabled.current && isGlassSupported()
-
-    return Modifier
-        .clip(shape)
-        .then(
-            when {
-                useLiquidGlass -> Modifier.liquidGlass(shape)
-                reduceDynamicBlur || hazeState == null -> Modifier.background(container)
-                else -> Modifier.optimizedHazeEffect(
-                    state = hazeState,
-                    style = HazeMaterials.regular(container),
-                )
-            },
-        )
-        // Keep the same explicit hairline as FloatingBottomBar. Liquid glass
-        // also has its refractive highlight, but the navbar retains this edge
-        // so these surfaces do as well.
-        .border(GLASS_EDGE_WIDTH, GLASS_EDGE_COLOR, shape)
+    return Modifier.oneUiGlass(
+        hazeState = hazeState,
+        shape = shape,
+        elevation = OneUiDimens.ElevationMd,
+        reduceBlur = reduceDynamicBlur,
+    )
 }
 
 /**
@@ -660,18 +649,12 @@ private fun RefreshPuck(refreshing: Boolean, pullFraction: () -> Float, modifier
 private val PUCK_SIZE = 40.dp
 
 /**
- * The floating top controls' height — the back circle and the actions pill
- * alike — and each action's slot in the pill: Apple's 44pt.
+ * One UI 9 floating top controls' height — 48dp tall pill [MEASURED],
+ * 4dp horizontal padding inside, 40dp per action slot.
  */
-private val TOP_CONTROL_SIZE = 44.dp
-
-/**
- * Between two actions in the pill, and from each end to the action there,
- * measured off Apple Music's share-and-more pill: 101pt wide, its glyphs
- * centred 23.4pt in from the ends and 54pt apart.
- */
-private val ACTION_GAP = 10.dp
-private val ACTION_EDGE_INSET = 1.5.dp
+private val TOP_CONTROL_SIZE = OneUiDimens.TopPillHeight
+private val ACTION_GAP = 4.dp
+private val ACTION_EDGE_INSET = 4.dp
 
 /** How far below the bar's edge the puck rests while a refresh runs. */
 private val PUCK_REST = 16.dp

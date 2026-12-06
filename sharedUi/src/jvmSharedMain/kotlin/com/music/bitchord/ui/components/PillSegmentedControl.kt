@@ -1,10 +1,12 @@
 package com.music.bitchord.ui.components
 
 import androidx.compose.animation.core.AnimationSpec
-import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
-import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import com.music.bitchord.ui.oneui.OneUi
+import com.music.bitchord.ui.oneui.OneUiDuration
+import com.music.bitchord.ui.oneui.OneUiEasing
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -71,10 +73,10 @@ fun PillSegmentedControl(
     val density = LocalDensity.current
     val style = MaterialTheme.typography.labelMedium
     val measurer = rememberTextMeasurer()
-    val light = MaterialTheme.colorScheme.surface.luminance() > 0.5f
-    val trackColor = TRACK_FILL.copy(alpha = if (light) LIGHT_TRACK_ALPHA else DARK_TRACK_ALPHA)
-    val pillColor = if (light) Color.White else DARK_PILL
-    val labelColor = if (light) Color.Black else Color.White
+    val c = OneUi.colors
+    val trackColor = c.surfaceContainer
+    val pillColor = c.surface
+    val labelColor = c.onSurface
     val reduceAnimation by PlayerSettings.reduceAnimation.collectAsStateWithLifecycle()
     val selected = selectedIndex.takeIf { it in options.indices }
 
@@ -103,7 +105,7 @@ fun PillSegmentedControl(
         val starts = widths.runningFold(inset) { start, width -> start + width }
         val contentWidth = if (scrolls) needed + inset * 2f else viewport
 
-        val motion: AnimationSpec<Float> = if (reduceAnimation) snap() else spring(PILL_DAMPING, Spring.StiffnessMediumLow)
+        val motion: AnimationSpec<Float> = if (reduceAnimation) snap() else tween(OneUiDuration.Default, easing = OneUiEasing.Default)
         val pillStart by animateFloatAsState(selected?.let(starts::get) ?: 0f, motion, label = "segmentStart")
         val pillWidth by animateFloatAsState(selected?.let(widths::get) ?: 0f, motion, label = "segmentWidth")
 

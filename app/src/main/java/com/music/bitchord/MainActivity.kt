@@ -173,6 +173,10 @@ import com.music.bitchord.ui.components.handleDacVolumeKey
 import com.music.bitchord.ui.components.VolumeHud
 import com.music.bitchord.ui.navigation.AppDestination
 import com.music.bitchord.ui.navigation.AppRoute
+import com.music.bitchord.ui.oneui.OneUiDimens
+import com.music.bitchord.ui.oneui.OneUiDuration
+import com.music.bitchord.ui.oneui.OneUiEasing
+import com.music.bitchord.ui.oneui.OneUiNavTransitions
 import com.music.bitchord.ui.screens.EqualizerPresetPage
 import com.music.bitchord.ui.screens.SettingsChoicePage
 import com.music.bitchord.ui.components.SpotifyImportAlert
@@ -201,7 +205,10 @@ import com.music.bitchord.ui.screens.SourcesScreen
 import com.music.bitchord.data.sources.TrackMatcher
 import com.music.bitchord.ui.screens.SpotifyCanvasAuthScreen
 import com.music.bitchord.ui.screens.SpotifyLibraryScreen
+import com.music.bitchord.ui.screens.HomeSpotifyState
 import com.music.bitchord.data.spotify.SPOTIFY_PAGE_PREFIX
+import com.music.bitchord.data.spotify.SpotifyLibrary
+import com.music.bitchord.data.spotify.SpotifyPlaylist
 import com.music.bitchord.playback.AudioCache
 import com.music.bitchord.playback.LinkRequest
 import com.music.bitchord.playback.MusicLink
@@ -584,6 +591,26 @@ private fun BitChordApp(
     // and the page is a sibling of the bar rather than a child.
     val navBarScroll = rememberFloatingTabBarScrollConnection()
     var selectedTab by rememberSaveable { mutableIntStateOf(0) }
+    // Spotify home section state: kept live on the main Home page and refreshed on sign-in or pull-to-refresh.
+    val spotifyCookie by AppSettings.spotifySpdcToken.collectAsStateWithLifecycle()
+    var spotifyHomePlaylists by remember { mutableStateOf<List<SpotifyPlaylist>>(emptyList()) }
+    var spotifyHomeLoading by remember { mutableStateOf(false) }
+    var spotifyHomeError by remember { mutableStateOf<String?>(null) }
+    var spotifyRefreshNonce by remember { mutableIntStateOf(0) }
+    LaunchedEffect(spotifyCookie, spotifyRefreshNonce) {
+        if (spotifyCookie.isBlank()) {
+            spotifyHomePlaylists = emptyList()
+            spotifyHomeError = null
+            spotifyHomeLoading = false
+            return@LaunchedEffect
+        }
+        spotifyHomeLoading = true
+        spotifyHomeError = null
+        runCatching { SpotifyLibrary.playlists() }
+            .onSuccess { spotifyHomePlaylists = it }
+            .onFailure { spotifyHomeError = it.message }
+        spotifyHomeLoading = false
+    }
     // Explore loads the first time it's shown, not at launch beside Home.
     LaunchedEffect(selectedTab) {
         if (selectedTab == TAB_EXPLORE) viewModel.onExploreShown()
@@ -3044,10 +3071,14 @@ private fun BitChordApp(
                             (this as? AppDestination.Route)?.entry?.route is AppRoute.LibraryShowAll
                         val libraryShowAllSwap = (initial.isShowAll() && target == libraryTab) ||
                             (target.isShowAll() && initial == libraryTab)
-                        if (tabSwap || libraryShowAllSwap) {
-                            EnterTransition.None togetherWith ExitTransition.None
-                        } else {
-                            fadeIn(tween(180)) togetherWith fadeOut(tween(180))
+                        val isPop = initial !is AppDestination.Tab && target is AppDestination.Tab
+                        when {
+                            tabSwap || libraryShowAllSwap -> {
+                                fadeIn(tween(OneUiDuration.Short, easing = OneUiEasing.Default)) togetherWith
+                                    fadeOut(tween(40))
+                            }
+                            isPop -> OneUiNavTransitions.popEnter(this) togetherWith OneUiNavTransitions.popExit(this)
+                            else -> OneUiNavTransitions.enter(this) togetherWith OneUiNavTransitions.exit(this)
                         }
                     },
                     modifier = Modifier
@@ -3587,9 +3618,31 @@ private fun BitChordApp(
                                 onItemLongPress = onShelfLongPress,
                                 onRetry = viewModel::loadHome,
                                 refreshing = MainViewModel.Feed.HOME in refreshing,
-                                onRefresh = { viewModel.refresh(MainViewModel.Feed.HOME) },
+                                onRefresh = {
+                                    viewModel.refresh(MainViewModel.Feed.HOME)
+                                    spotifyRefreshNonce++
+                                },
                                 pullState = homePull,
                                 contentPadding = listPadding,
+                                spotify = HomeSpotifyState(
+                                    connected = spotifyCookie.isNotBlank(),
+                                    loading = spotifyHomeLoading,
+                                    playlists = spotifyHomePlaylists,
+                                    error = spotifyHomeError,
+                                ),
+                                onSpotifyPlaylistClick = { playlist ->
+                                    viewModel.openDetail(
+                                        browseId = SPOTIFY_PAGE_PREFIX + playlist.id,
+                                        title = playlist.name,
+                                        subtitle = playlist.owner ?: context.getString(R.string.spotify),
+                                        thumbnailUrl = playlist.imageUrl,
+                                        type = BrowseType.PLAYLIST,
+                                    )
+                                },
+                                onSpotifySeeAll = { navigator.push(AppRoute.Spotify) },
+                                onSpotifyLogin = { showSpotifyLogin = true },
+                                onSpotifyTokenSetup = { showSpotifyCanvasAuth = true },
+                                onSpotifyRetry = { spotifyRefreshNonce++ },
                                 onLoadMore = viewModel::loadMoreHome,
                                 loadingMore = homeLoadingMore,
                                 recentlyPlayedLoading = homeRecentlyPlayedLoading && !hideRecents,
@@ -4386,55 +4439,12 @@ private fun BitChordApp(
                 }
 
                 val miniArtwork = rememberMiniAutoMixArtwork(player.song, player.queue, player.queueIndex)
-                if (glassActive) Column(
+                // One UI 9 floating chrome: MiniPlayer glass capsule stacked cleanly above
+                // the 56dp One UI 9 floating bottom navigation pill (max width 430dp).
+                Column(
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
-                        .widthIn(max = FLOATING_BAR_MAX_WIDTH)
-                        .fillMaxWidth()
-                        .onSizeChanged { floatingBarsHeight.intValue = it.height },
-                ) {
-                    QueueActionNoticeHost(queueNotice)
-                    // Liquid glass replaces the two stacked bars with the single
-                    // component they are stacked to imitate: the now playing
-                    // controls dock into the tab bar rather than riding above it,
-                    // and the pair folds together on scroll. See [GlassNavBar].
-                    GlassNavBar(
-                        tabs = tabs,
-                        selectedIndex = selectedTab,
-                        onTabSelected = onTabSelected,
-                        scrollConnection = navBarScroll,
-                        song = player.song,
-                        isPlaying = player.isPlaying,
-                        isLoading = playPauseBusy,
-                        animationsActive = !showNowPlaying,
-                        onPlayPause = {
-                            togglePlayPause()
-                        },
-                        onNext = { controller?.seekToNextMediaItem() },
-                        onPrevious = { controller?.seekToPrevious() },
-                        onExpand = if (reducePlayerMotion) {
-                            { showNowPlaying = true }
-                        } else {
-                            playerSheetMotion::open
-                        },
-                        controlsLocked = controlsLocked,
-                        onBlockedControl = showHostOnlyNotice,
-                        dock = activeDock,
-                        pull = playerSheetMotion.takeIf { !reducePlayerMotion },
-                        modifier = Modifier.fillMaxWidth(),
-                        onActiveTabTap = onActiveTabTap,
-                        autoMixArtwork = miniArtwork,
-                    )
-                } else Column(
-                    modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        // Capped and centred rather than run to the page's edges
-                        // — see [FLOATING_BAR_MAX_WIDTH]. It sits on the Column
-                        // rather than on each bar so the two are held to the same
-                        // width and keep the shared left and right edge they have
-                        // on a phone. Before fillMaxWidth, so the fill has
-                        // already been bounded by the time it is applied.
-                        .widthIn(max = FLOATING_BAR_MAX_WIDTH)
+                        .widthIn(max = OneUiDimens.BottomNavMaxWidth)
                         .fillMaxWidth()
                         .onSizeChanged { floatingBarsHeight.intValue = it.height },
                     horizontalAlignment = Alignment.CenterHorizontally,

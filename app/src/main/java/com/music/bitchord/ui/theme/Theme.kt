@@ -18,33 +18,36 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import com.music.bitchord.R
 import com.music.bitchord.data.settings.AppFont
+import com.music.bitchord.ui.oneui.OneUiDarkColors
+import com.music.bitchord.ui.oneui.OneUiLightColors
+import com.music.bitchord.ui.oneui.OneUiM3Typography
+import com.music.bitchord.ui.oneui.OneUiTheme
 
-// Apple Music's signature red. No longer the primary accent, but kept for the
-// spots (Replay's rank badge) that want that specific red regardless of theme.
+// Kept for spots (Replay's rank badge) that expect this accent regardless of theme.
 val AccentRed = Color(0xFFFA2D48)
 
 private val DarkColors = darkColorScheme(
-    primary = Color.White,
-    onPrimary = Color.Black,
-    background = Color.Black,
-    onBackground = Color.White,
-    surface = Color(0xFF0D0D0F),
-    onSurface = Color.White,
-    surfaceVariant = Color(0xFF1C1C1E),
-    onSurfaceVariant = Color(0xFF8E8E93),
-    outline = Color(0xFF2C2C2E),
+    primary = OneUiDarkColors.accent,
+    onPrimary = OneUiDarkColors.onSurface,
+    background = OneUiDarkColors.background,
+    onBackground = OneUiDarkColors.onSurface,
+    surface = OneUiDarkColors.surface,
+    onSurface = OneUiDarkColors.onSurface,
+    surfaceVariant = OneUiDarkColors.surfaceContainer,
+    onSurfaceVariant = OneUiDarkColors.onSurfaceVariant,
+    outline = OneUiDarkColors.divider,
 )
 
 private val LightColors = lightColorScheme(
-    primary = Color.Black,
-    onPrimary = Color.White,
-    background = Color.White,
-    onBackground = Color.Black,
-    surface = Color(0xFFF7F7F9),
-    onSurface = Color.Black,
-    surfaceVariant = Color(0xFFF2F2F7),
-    onSurfaceVariant = Color(0xFF6E6E73),
-    outline = Color(0xFFE5E5EA),
+    primary = OneUiLightColors.accent,
+    onPrimary = OneUiLightColors.surface,
+    background = OneUiLightColors.background,
+    onBackground = OneUiLightColors.onSurface,
+    surface = OneUiLightColors.surface,
+    onSurface = OneUiLightColors.onSurface,
+    surfaceVariant = OneUiLightColors.surfaceContainer,
+    onSurfaceVariant = OneUiLightColors.onSurfaceVariant,
+    outline = OneUiLightColors.divider,
 )
 
 /**
@@ -144,10 +147,10 @@ fun BitChordTheme(
     font: AppFont = AppFont.DEFAULT,
     content: @Composable () -> Unit,
 ) {
-    MaterialTheme(
-        colorScheme = if (darkTheme) DarkColors else LightColors,
+    OneUiTheme(
+        darkTheme = darkTheme,
         typography = when (font) {
-            AppFont.DEFAULT -> BitChordTypography
+            AppFont.DEFAULT -> OneUiM3Typography
             AppFont.LEGACY -> LegacyTypography
         },
         content = content,

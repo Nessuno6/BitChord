@@ -155,6 +155,13 @@ fun HomeScreen(
     artworkMotion: Boolean = true,
     /** The Replay year story's button beside the wordmark, or null for none. See [ReplayYearButton]. */
     replayYear: ReplayYearBadge? = null,
+    /** First-class Spotify section on the main Home page. */
+    spotify: HomeSpotifyState? = null,
+    onSpotifyPlaylistClick: ((com.music.bitchord.data.spotify.SpotifyPlaylist) -> Unit)? = null,
+    onSpotifySeeAll: (() -> Unit)? = null,
+    onSpotifyLogin: (() -> Unit)? = null,
+    onSpotifyTokenSetup: (() -> Unit)? = null,
+    onSpotifyRetry: (() -> Unit)? = null,
 ) {
     // Top Picks' pictures and motion wait for the feed — see LocalArtworkImages.
     val feedReady = state !is UiState.Loading
@@ -197,6 +204,18 @@ fun HomeScreen(
                         onSignIn = onSignIn,
                         modifier = Modifier.padding(bottom = 8.dp),
                         motion = LocalArtworkMotion.current && !listState.isScrollInProgress,
+                    )
+                }
+            }
+            if (spotify != null) {
+                item(key = "home-spotify") {
+                    HomeSpotifySection(
+                        state = spotify,
+                        onPlaylistClick = { onSpotifyPlaylistClick?.invoke(it) },
+                        onSeeAll = { onSpotifySeeAll?.invoke() },
+                        onSignIn = { onSpotifyLogin?.invoke() },
+                        onTokenSetup = { onSpotifyTokenSetup?.invoke() },
+                        onRetry = { onSpotifyRetry?.invoke() },
                     )
                 }
             }

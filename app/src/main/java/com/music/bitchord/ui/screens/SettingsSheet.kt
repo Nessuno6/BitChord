@@ -148,6 +148,9 @@ import coil3.SingletonImageLoader
 import coil3.compose.AsyncImage
 import com.music.bitchord.ui.components.PillSegmentedControl
 import com.music.bitchord.ui.components.isGlassSupported
+import com.music.bitchord.ui.oneui.OneUi
+import com.music.bitchord.ui.oneui.OneUiDimens
+import com.music.bitchord.ui.oneui.OneUiShapes
 import com.music.bitchord.ui.components.languageDisplayNameRes
 import com.music.bitchord.ui.components.MessageState
 import com.music.bitchord.ui.components.SearchField
@@ -2531,13 +2534,13 @@ private fun bitPerfectSubtitle(mode: BitPerfectMode, status: BitPerfectOutput.St
     else -> stringResource(R.string.bit_perfect_status_waiting)
 }
 
-// ---- Building blocks --------------------------------------------------------
+// ---- Building blocks (One UI 9 grouped 26dp cards) --------------------------
 
-internal val GroupShape = RoundedCornerShape(14.dp)
-internal val GROUP_INSET = 16.dp
+internal val GroupShape = OneUiShapes.Card
+internal val GROUP_INSET = OneUiDimens.PageMargin
 internal val ROW_INSET = 16.dp
-internal val ICON_SIZE = 22.dp
-internal val ICON_GAP = 14.dp
+internal val ICON_SIZE = 24.dp
+internal val ICON_GAP = 16.dp
 
 /** Where a row's text starts — dividers are inset to match, as on iOS. */
 internal val TEXT_INSET = ROW_INSET + ICON_SIZE + ICON_GAP
@@ -2673,18 +2676,19 @@ internal fun SettingsGroup(
     header: String? = null,
     footer: String? = null,
     /** Room above the card, where there is no [header] to provide it. */
-    topSpacing: Dp = 26.dp,
+    topSpacing: Dp = 14.dp,
     content: @Composable () -> Unit,
 ) {
+    val c = OneUi.colors
     if (header != null) {
         Text(
-            text = header.uppercase(Locale.ROOT),
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            text = header,
+            style = OneUi.type.sectionLabel,
+            color = c.onSurfaceVariant,
             modifier = Modifier.padding(
-                start = GROUP_INSET + 4.dp,
-                end = GROUP_INSET,
-                top = 26.dp,
+                start = GROUP_INSET + 14.dp,
+                end = GROUP_INSET + 14.dp,
+                top = 18.dp,
                 bottom = 8.dp,
             ),
         )
@@ -2696,18 +2700,18 @@ internal fun SettingsGroup(
             .fillMaxWidth()
             .padding(horizontal = GROUP_INSET)
             .clip(GroupShape)
-            .background(MaterialTheme.colorScheme.surfaceVariant),
+            .background(c.surface),
     ) {
         content()
     }
     if (footer != null) {
         Text(
             text = footer,
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            style = OneUi.type.listSecondary,
+            color = c.onSurfaceVariant,
             modifier = Modifier.padding(
-                start = GROUP_INSET + 4.dp,
-                end = GROUP_INSET + 4.dp,
+                start = GROUP_INSET + 14.dp,
+                end = GROUP_INSET + 14.dp,
                 top = 8.dp,
             ),
         )
@@ -2717,9 +2721,9 @@ internal fun SettingsGroup(
 @Composable
 internal fun RowDivider() {
     HorizontalDivider(
-        modifier = Modifier.padding(start = TEXT_INSET),
+        modifier = Modifier.padding(start = TEXT_INSET, end = ROW_INSET),
         thickness = 0.5.dp,
-        color = MaterialTheme.colorScheme.outline,
+        color = OneUi.colors.divider,
     )
 }
 

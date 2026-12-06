@@ -1,6 +1,6 @@
 package com.music.bitchord.ui.screens
 
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -10,22 +10,16 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
-import org.jetbrains.compose.resources.painterResource
-import com.music.bitchord.sharedui.resources.spotify_logo
-import com.music.bitchord.sharedui.resources.Res
 import androidx.compose.foundation.layout.width
-import androidx.compose.material3.Icon
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -35,6 +29,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -45,11 +40,22 @@ import com.music.bitchord.R
 import com.music.bitchord.data.settings.AppSettings
 import com.music.bitchord.data.spotify.SpotifyLibrary
 import com.music.bitchord.data.spotify.SpotifyPlaylist
-import com.music.bitchord.data.spotify.SpotifyTrack
+import com.music.bitchord.sharedui.resources.Res
+import com.music.bitchord.sharedui.resources.spotify_logo
+import com.music.bitchord.ui.oneui.OneUi
+import com.music.bitchord.ui.oneui.OneUiCapsuleButton
+import com.music.bitchord.ui.oneui.OneUiCardGroup
+import com.music.bitchord.ui.oneui.OneUiDimens
+import com.music.bitchord.ui.oneui.OneUiGray
+import com.music.bitchord.ui.oneui.OneUiSectionLabel
+import com.music.bitchord.ui.oneui.OneUiShapes
+import com.music.bitchord.ui.oneui.RecoilKind
+import com.music.bitchord.ui.oneui.recoilClickable
+import org.jetbrains.compose.resources.painterResource
 
 /**
- * The signed-in Spotify account's playlists. A tap opens one as an ordinary
- * playlist page ([onOpenPlaylist]) — this screen is only the way in.
+ * The signed-in Spotify account's playlists, styled in Samsung One UI 9:
+ * hero header, flat 26dp grouped surface cards, 10dp side margins, inset dividers, and recoil.
  */
 @Composable
 fun SpotifyLibraryScreen(
@@ -59,6 +65,7 @@ fun SpotifyLibraryScreen(
     contentPadding: PaddingValues,
     modifier: Modifier = Modifier,
 ) {
+    val c = OneUi.colors
     val cookie by AppSettings.spotifySpdcToken.collectAsStateWithLifecycle()
     var playlists by remember { mutableStateOf<List<SpotifyPlaylist>>(emptyList()) }
     var loading by remember { mutableStateOf(false) }
@@ -79,43 +86,70 @@ fun SpotifyLibraryScreen(
     }
 
     LazyColumn(
-        modifier = modifier.fillMaxSize(),
+        modifier = modifier
+            .fillMaxSize()
+            .background(c.background),
         contentPadding = contentPadding,
     ) {
         item {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 14.dp),
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 24.dp, vertical = 20.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                Icon(
-                    painter = painterResource(Res.drawable.spotify_logo),
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onBackground,
-                    modifier = Modifier.size(38.dp),
-                )
-                Spacer(Modifier.width(12.dp))
-                Text(
-                    text = stringResource(R.string.spotify),
-                    style = MaterialTheme.typography.displayLarge,
-                    color = MaterialTheme.colorScheme.onBackground,
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.Center,
+                ) {
+                    Icon(
+                        painter = painterResource(Res.drawable.spotify_logo),
+                        contentDescription = null,
+                        tint = c.spotifyGreen,
+                        modifier = Modifier.size(34.dp),
+                    )
+                    Spacer(Modifier.width(10.dp))
+                    Text(
+                        text = stringResource(R.string.spotify),
+                        style = OneUi.type.hero,
+                        color = c.onSurface,
+                    )
+                }
+                if (cookie.isNotBlank() && playlists.isNotEmpty()) {
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        text = "${playlists.size} playlists",
+                        style = OneUi.type.heroSubtitle,
+                        color = c.onSurfaceVariant,
+                    )
+                }
             }
         }
+
         if (cookie.isBlank()) {
             item {
-                Column(Modifier.padding(horizontal = 20.dp)) {
-                    Text(
-                        text = stringResource(R.string.spotify_connect_subtitle),
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    Spacer(Modifier.height(16.dp))
-                    Button(onClick = onOpenLogin) {
-                        Text(stringResource(R.string.spotify_sign_in))
-                    }
-                    Spacer(Modifier.height(8.dp))
-                    OutlinedButton(onClick = onOpenTokenSetup) {
-                        Text(stringResource(R.string.spotify_use_spdc_token))
+                OneUiCardGroup(
+                    modifier = Modifier.padding(horizontal = OneUiDimens.PageMargin),
+                ) {
+                    Column(Modifier.padding(20.dp)) {
+                        Text(
+                            text = stringResource(R.string.spotify_connect_subtitle),
+                            style = OneUi.type.body,
+                            color = c.onSurfaceVariant,
+                        )
+                        Spacer(Modifier.height(16.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            OneUiCapsuleButton(
+                                text = stringResource(R.string.spotify_sign_in),
+                                containerColor = c.spotifyGreen,
+                                contentColor = OneUiGray.G01,
+                                onClick = onOpenLogin,
+                            )
+                            OneUiCapsuleButton(
+                                text = stringResource(R.string.spotify_use_spdc_token),
+                                onClick = onOpenTokenSetup,
+                            )
+                        }
                     }
                 }
             }
@@ -123,69 +157,108 @@ fun SpotifyLibraryScreen(
             if (loading) {
                 item {
                     Box(Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) {
-                        CircularProgressIndicator()
+                        CircularProgressIndicator(color = c.spotifyGreen)
                     }
                 }
             }
             error?.let { message ->
                 item {
-                    Text(
-                        text = message,
-                        color = MaterialTheme.colorScheme.error,
-                        modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
-                    )
+                    OneUiCardGroup(
+                        modifier = Modifier.padding(horizontal = OneUiDimens.PageMargin, vertical = 8.dp),
+                    ) {
+                        Text(
+                            text = message,
+                            style = OneUi.type.body,
+                            color = c.negative,
+                            modifier = Modifier.padding(18.dp),
+                        )
+                    }
                 }
             }
-            items(playlists, key = { it.id }) { item ->
-                LibraryRow(
-                    title = item.name,
-                    subtitle = item.owner.orEmpty(),
-                    imageUrl = item.imageUrl,
-                    onClick = { onOpenPlaylist(item) },
-                )
+            if (playlists.isNotEmpty()) {
+                item {
+                    OneUiSectionLabel(
+                        text = "Your Library",
+                        modifier = Modifier.padding(horizontal = OneUiDimens.PageMargin),
+                    )
+                }
+                item {
+                    OneUiCardGroup(
+                        modifier = Modifier.padding(horizontal = OneUiDimens.PageMargin),
+                    ) {
+                        playlists.forEachIndexed { index, item ->
+                            SpotifyLibraryRow(
+                                title = item.name,
+                                subtitle = item.owner.orEmpty(),
+                                imageUrl = item.imageUrl,
+                                showDivider = index < playlists.lastIndex,
+                                onClick = { onOpenPlaylist(item) },
+                            )
+                        }
+                    }
+                }
             }
         }
     }
 }
 
 @Composable
-private fun LibraryRow(
+private fun SpotifyLibraryRow(
     title: String,
     subtitle: String,
     imageUrl: String?,
+    showDivider: Boolean,
     onClick: () -> Unit,
 ) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick)
-            .padding(horizontal = 20.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
-    ) {
-        AsyncImage(
-            model = imageUrl,
-            contentDescription = null,
-            contentScale = ContentScale.Crop,
-            modifier = Modifier.size(52.dp).clip(RoundedCornerShape(8.dp)),
-        )
-        Column(Modifier.weight(1f)) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onBackground,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+    val c = OneUi.colors
+    Column(Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = OneUiDimens.ListRowDouble)
+                .recoilClickable(
+                    kind = RecoilKind.List,
+                    shape = RectangleShape,
+                    onClick = onClick,
+                )
+                .padding(horizontal = 16.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            AsyncImage(
+                model = imageUrl,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier
+                    .size(52.dp)
+                    .clip(OneUiShapes.Thumb)
+                    .background(c.surfaceContainer),
             )
-            if (subtitle.isNotBlank()) {
+            Column(Modifier.weight(1f)) {
                 Text(
-                    text = subtitle,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    text = title,
+                    style = OneUi.type.listPrimary,
+                    color = c.onSurface,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
+                if (subtitle.isNotBlank()) {
+                    Text(
+                        text = subtitle,
+                        style = OneUi.type.listSecondary,
+                        color = c.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
             }
+        }
+        if (showDivider) {
+            HorizontalDivider(
+                modifier = Modifier.padding(start = 82.dp, end = 16.dp),
+                thickness = 0.5.dp,
+                color = c.divider,
+            )
         }
     }
 }
