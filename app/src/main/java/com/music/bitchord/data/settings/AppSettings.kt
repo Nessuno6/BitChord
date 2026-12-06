@@ -813,6 +813,11 @@ object AppSettings {
     val listenBrainzToken = MutableStateFlow("")
     val listenBrainzPrimaryArtistOnly = MutableStateFlow(false)
     val spotifySpdcToken = MutableStateFlow("")
+    /** Official Spotify OAuth 2.0 + PKCE credentials (replaces fragile sp_dc cookie). */
+    val spotifyClientId = MutableStateFlow("")
+    val spotifyOAuthAccessToken = MutableStateFlow("")
+    val spotifyOAuthRefreshToken = MutableStateFlow("")
+    val spotifyOAuthExpiresAtMs = MutableStateFlow(0L)
 
     // ── Discord Rich Presence ───────────────────────────────────────────
 
@@ -1188,6 +1193,10 @@ object AppSettings {
         listenBrainzToken.value = secret(KEY_LISTENBRAINZ_TOKEN)
         listenBrainzPrimaryArtistOnly.value = prefs.getBoolean(KEY_LISTENBRAINZ_PRIMARY_ARTIST_ONLY, false)
         spotifySpdcToken.value = secret(KEY_SPOTIFY_SPDC_TOKEN)
+        spotifyClientId.value = prefs.getString(KEY_SPOTIFY_CLIENT_ID, "").orEmpty()
+        spotifyOAuthAccessToken.value = secret(KEY_SPOTIFY_OAUTH_ACCESS_TOKEN)
+        spotifyOAuthRefreshToken.value = secret(KEY_SPOTIFY_OAUTH_REFRESH_TOKEN)
+        spotifyOAuthExpiresAtMs.value = prefs.getLong(KEY_SPOTIFY_OAUTH_EXPIRES_AT, 0L)
         replayGenres.value = prefs.getBoolean(KEY_REPLAY_GENRES, true)
         filterNonMusicAudio.value = prefs.getBoolean(KEY_FILTER_NON_MUSIC_AUDIO, true)
         localMusicSort.value = readLocalMusicSort(KEY_LOCAL_MUSIC_SORT)
@@ -1930,6 +1939,32 @@ object AppSettings {
         SpotifyToken.invalidate()
     }
 
+    fun setSpotifyClientId(value: String) {
+        val clean = value.trim()
+        spotifyClientId.value = clean
+        prefs.edit().putString(KEY_SPOTIFY_CLIENT_ID, clean).apply()
+    }
+
+    fun setSpotifyOAuthTokens(accessToken: String, refreshToken: String?, expiresAtMs: Long) {
+        spotifyOAuthAccessToken.value = accessToken
+        putSecret(KEY_SPOTIFY_OAUTH_ACCESS_TOKEN, accessToken)
+        if (!refreshToken.isNullOrBlank()) {
+            spotifyOAuthRefreshToken.value = refreshToken
+            putSecret(KEY_SPOTIFY_OAUTH_REFRESH_TOKEN, refreshToken)
+        }
+        spotifyOAuthExpiresAtMs.value = expiresAtMs
+        prefs.edit().putLong(KEY_SPOTIFY_OAUTH_EXPIRES_AT, expiresAtMs).apply()
+    }
+
+    fun clearSpotifyOAuth() {
+        spotifyOAuthAccessToken.value = ""
+        spotifyOAuthRefreshToken.value = ""
+        spotifyOAuthExpiresAtMs.value = 0L
+        putSecret(KEY_SPOTIFY_OAUTH_ACCESS_TOKEN, "")
+        putSecret(KEY_SPOTIFY_OAUTH_REFRESH_TOKEN, "")
+        prefs.edit().remove(KEY_SPOTIFY_OAUTH_EXPIRES_AT).apply()
+    }
+
     fun setLastfmScrobbleEnabled(value: Boolean) {
         lastfmScrobbleEnabled.value = value
         if (!value) lastfmNowPlaying.value = false
@@ -2529,6 +2564,10 @@ object AppSettings {
     private const val KEY_LISTENBRAINZ_TOKEN = "listenbrainz_token"
     private const val KEY_LISTENBRAINZ_PRIMARY_ARTIST_ONLY = "listenbrainz_primary_artist_only"
     private const val KEY_SPOTIFY_SPDC_TOKEN = "spotify_spdc_token"
+    private const val KEY_SPOTIFY_CLIENT_ID = "spotify_client_id"
+    private const val KEY_SPOTIFY_OAUTH_ACCESS_TOKEN = "spotify_oauth_access_token"
+    private const val KEY_SPOTIFY_OAUTH_REFRESH_TOKEN = "spotify_oauth_refresh_token"
+    private const val KEY_SPOTIFY_OAUTH_EXPIRES_AT = "spotify_oauth_expires_at"
 
     private const val KEY_DISCORD_USERNAME = "discord_username"
     private const val KEY_DISCORD_NAME = "discord_name"

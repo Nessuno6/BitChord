@@ -26,6 +26,7 @@ import com.music.bitchord.ui.player.PlayerPlatform
 import com.music.bitchord.data.canvas.CanvasCache
 import com.music.bitchord.data.smb.SmbCoverFetcher
 import com.music.bitchord.data.webdav.WebDavCoilAuth
+import com.music.bitchord.auth.SpotifyOAuthManager
 import com.music.bitchord.data.canvas.SpotifyToken
 import com.music.bitchord.data.spotify.SpotifyLibrary
 import com.music.bitchord.playback.AudioCache
@@ -100,7 +101,9 @@ class BitChordApplication : Application(), SingletonImageLoader.Factory, Configu
         // asks for its refresh rate itself (MainActivity.applyPerformanceMode),
         // so those votes buy nothing — and they kept resetting that request.
         ComposeUiFlags.isAdaptiveRefreshRateEnabled = false
-        // The Spotify library and import live in the shared module; the tokens are the WebView's.
+        // Official Spotify OAuth 2.0 + PKCE bearer token (preferred over legacy sp_dc WebView).
+        SpotifyLibrary.oauthAccessToken = { SpotifyOAuthManager.validAccessToken() }
+        // Legacy fallback when the listener uses the in-app web login / Canvas cookie.
         SpotifyLibrary.auth = SpotifyLibrary.Auth {
             SpotifyToken.accessToken()?.let { SpotifyLibrary.Tokens(it, SpotifyToken.clientToken()) }
         }

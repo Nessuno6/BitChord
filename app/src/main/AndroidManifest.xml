@@ -197,6 +197,16 @@
               Schemes and paths still multiply out: every scheme × every path
               prefix listed here is one accepted shape.
             -->
+            <!-- Official Spotify OAuth 2.0 + PKCE redirect callback -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data
+                    android:scheme="bitchord"
+                    android:host="spotify-callback" />
+            </intent-filter>
+
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />

@@ -101,7 +101,7 @@ fun HomeSpotifySection(
                     .padding(start = 18.dp, end = 18.dp, bottom = 18.dp),
             ) {
                 Text(
-                    text = "Sign in to Spotify to browse and play your Liked Songs and playlists directly from the home page.",
+                    text = "Connect Spotify with official OAuth 2.0 (PKCE) to browse and play your Liked Songs and playlists directly from the home page.",
                     style = OneUi.type.body,
                     color = c.onSurfaceVariant,
                 )
@@ -111,13 +111,13 @@ fun HomeSpotifySection(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     OneUiCapsuleButton(
-                        text = "Sign in",
+                        text = "Connect (OAuth)",
                         containerColor = c.spotifyGreen,
                         contentColor = OneUiGray.G01,
                         onClick = onSignIn,
                     )
                     OneUiCapsuleButton(
-                        text = "Use sp_dc token",
+                        text = "Web sign-in",
                         containerColor = c.surfaceContainer,
                         contentColor = c.onSurface,
                         onClick = onTokenSetup,

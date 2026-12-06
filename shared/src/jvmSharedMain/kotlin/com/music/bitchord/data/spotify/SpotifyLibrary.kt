@@ -56,6 +56,15 @@ object SpotifyLibrary {
     @Volatile
     var auth: Auth? = null
 
+    /**
+     * Preferred official Spotify OAuth 2.0 + PKCE bearer token provider.
+     * When set and returning a valid token, [playlists], [tracks], and [cover]
+     * use the official Spotify Web API (`/v1/...`) instead of the legacy `sp_dc`
+     * web-player GraphQL path.
+     */
+    @Volatile
+    var oauthAccessToken: (suspend () -> String?)? = null
+
     private const val GQL = "https://api-partner.spotify.com/pathfinder/v2/query"
     private const val LIBRARY = "973e511ca44261fda7eebac8b653155e7caee3675abb4fb110cc1b8c78b091c3"
     private const val PLAYLIST = "346811f856fb0b7e4f6c59f8ebea78dd081c6e2fb01b77c954b26259d5fc6763"
@@ -73,6 +82,9 @@ object SpotifyLibrary {
 
     /** Every playlist in the library, however many pages it takes. */
     suspend fun playlists(): List<SpotifyPlaylist> = withContext(Dispatchers.IO) {
+        oauthAccessToken?.invoke()?.takeIf { it.isNotBlank() }?.let { token ->
+            return@withContext SpotifyOAuth.playlists(token)
+        }
         val headers = authHeaders()
         val collected = mutableListOf<SpotifyPlaylist>()
         var offset = 0
@@ -96,6 +108,9 @@ object SpotifyLibrary {
         playlistId: String,
         onPage: (List<SpotifyTrack>) -> Unit = {},
     ): List<SpotifyTrack> = withContext(Dispatchers.IO) {
+        oauthAccessToken?.invoke()?.takeIf { it.isNotBlank() }?.let { token ->
+            return@withContext SpotifyOAuth.tracks(token, playlistId, onPage)
+        }
         val headers = authHeaders()
         val collected = mutableListOf<SpotifyTrack>()
         var offset = 0
@@ -155,6 +170,9 @@ object SpotifyLibrary {
      */
     suspend fun cover(playlistId: String): String? = withContext(Dispatchers.IO) {
         if (playlistId == LIKED_ID) return@withContext LIKED_COVER
+        oauthAccessToken?.invoke()?.takeIf { it.isNotBlank() }?.let { token ->
+            return@withContext SpotifyOAuth.cover(token, playlistId)
+        }
         val variables = buildJsonObject {
             put("uri", "spotify:playlist:$playlistId")
             put("offset", 0)

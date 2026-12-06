@@ -128,9 +128,11 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.music.bitchord.auth.DiscordLoginScreen
 import com.music.bitchord.auth.SpotifyLoginScreen
+import com.music.bitchord.auth.SpotifyOAuthManager
 import com.music.bitchord.auth.WebSessionMode
 import com.music.bitchord.auth.YtMusicLoginScreen
 import com.music.bitchord.data.AppUpdateChecker
@@ -205,6 +207,7 @@ import com.music.bitchord.ui.screens.SourcesScreen
 import com.music.bitchord.data.sources.TrackMatcher
 import com.music.bitchord.ui.screens.SpotifyCanvasAuthScreen
 import com.music.bitchord.ui.screens.SpotifyLibraryScreen
+import com.music.bitchord.ui.screens.SpotifyOAuthSetupDialog
 import com.music.bitchord.ui.screens.HomeSpotifyState
 import com.music.bitchord.data.spotify.SPOTIFY_PAGE_PREFIX
 import com.music.bitchord.data.spotify.SpotifyLibrary
@@ -443,6 +446,7 @@ class MainActivity : AppCompatActivity() {
         JamInviteLink.consume(intent)
         // Likewise for a link tapped or shared from another app — see [MusicLink].
         MusicLink.consume(intent)
+        handleSpotifyOAuthIntent(intent)
         setContent {
             val theme by AppSettings.themeMode.collectAsStateWithLifecycle()
             val appFont by AppSettings.appFont.collectAsStateWithLifecycle()
@@ -550,6 +554,25 @@ class MainActivity : AppCompatActivity() {
         PlayerDeepLink.consume(intent)
         JamInviteLink.consume(intent)
         MusicLink.consume(intent)
+        handleSpotifyOAuthIntent(intent)
+    }
+
+    private fun handleSpotifyOAuthIntent(intent: Intent?) {
+        val uri = intent?.data ?: return
+        if (!SpotifyOAuthManager.isCallbackUri(uri)) return
+        lifecycleScope.launch {
+            SpotifyOAuthManager.handleCallback(uri)
+                .onSuccess {
+                    Toast.makeText(this@MainActivity, "Connected to Spotify", Toast.LENGTH_SHORT).show()
+                }
+                .onFailure { err ->
+                    Toast.makeText(
+                        this@MainActivity,
+                        err.message ?: "Spotify OAuth sign-in failed",
+                        Toast.LENGTH_LONG,
+                    ).show()
+                }
+        }
     }
 }
 
@@ -591,14 +614,16 @@ private fun BitChordApp(
     // and the page is a sibling of the bar rather than a child.
     val navBarScroll = rememberFloatingTabBarScrollConnection()
     var selectedTab by rememberSaveable { mutableIntStateOf(0) }
-    // Spotify home section state: kept live on the main Home page and refreshed on sign-in or pull-to-refresh.
+    // Spotify home section state: prefers official OAuth 2.0 (PKCE), falls back to legacy session.
     val spotifyCookie by AppSettings.spotifySpdcToken.collectAsStateWithLifecycle()
+    val spotifyOAuthToken by AppSettings.spotifyOAuthAccessToken.collectAsStateWithLifecycle()
+    val spotifyConnected = spotifyOAuthToken.isNotBlank() || spotifyCookie.isNotBlank()
     var spotifyHomePlaylists by remember { mutableStateOf<List<SpotifyPlaylist>>(emptyList()) }
     var spotifyHomeLoading by remember { mutableStateOf(false) }
     var spotifyHomeError by remember { mutableStateOf<String?>(null) }
     var spotifyRefreshNonce by remember { mutableIntStateOf(0) }
-    LaunchedEffect(spotifyCookie, spotifyRefreshNonce) {
-        if (spotifyCookie.isBlank()) {
+    LaunchedEffect(spotifyOAuthToken, spotifyCookie, spotifyRefreshNonce) {
+        if (!spotifyConnected) {
             spotifyHomePlaylists = emptyList()
             spotifyHomeError = null
             spotifyHomeLoading = false
@@ -742,6 +767,7 @@ private fun BitChordApp(
     // after it.
     var showDiscordLogin by remember { mutableStateOf(false) }
     var showSpotifyLogin by remember { mutableStateOf(false) }
+    var showSpotifyOAuthSetup by remember { mutableStateOf(false) }
     var discordDialog by remember { mutableStateOf<DiscordDialog?>(null) }
     var songActions by remember { mutableStateOf<Song?>(null) }
     var showLyricsOffset by remember { mutableStateOf(false) }
@@ -3212,8 +3238,8 @@ private fun BitChordApp(
                                         type = BrowseType.PLAYLIST,
                                     )
                                 },
-                                onOpenLogin = { showSpotifyLogin = true },
-                                onOpenTokenSetup = { showSpotifyCanvasAuth = true },
+                                onOpenLogin = { showSpotifyOAuthSetup = true },
+                                onOpenTokenSetup = { showSpotifyLogin = true },
                                 contentPadding = listPadding,
                             )
                         } else if (pageRoute == AppRoute.Discord) {
@@ -3625,7 +3651,7 @@ private fun BitChordApp(
                                 pullState = homePull,
                                 contentPadding = listPadding,
                                 spotify = HomeSpotifyState(
-                                    connected = spotifyCookie.isNotBlank(),
+                                    connected = spotifyConnected,
                                     loading = spotifyHomeLoading,
                                     playlists = spotifyHomePlaylists,
                                     error = spotifyHomeError,
@@ -3640,8 +3666,8 @@ private fun BitChordApp(
                                     )
                                 },
                                 onSpotifySeeAll = { navigator.push(AppRoute.Spotify) },
-                                onSpotifyLogin = { showSpotifyLogin = true },
-                                onSpotifyTokenSetup = { showSpotifyCanvasAuth = true },
+                                onSpotifyLogin = { showSpotifyOAuthSetup = true },
+                                onSpotifyTokenSetup = { showSpotifyLogin = true },
                                 onSpotifyRetry = { spotifyRefreshNonce++ },
                                 onLoadMore = viewModel::loadMoreHome,
                                 loadingMore = homeLoadingMore,
@@ -6162,6 +6188,12 @@ private fun BitChordApp(
                     )
                 }
             }
+        }
+
+        if (showSpotifyOAuthSetup) {
+            SpotifyOAuthSetupDialog(
+                onDismiss = { showSpotifyOAuthSetup = false },
+            )
         }
 
         if (showSpotifyCanvasAuth) {

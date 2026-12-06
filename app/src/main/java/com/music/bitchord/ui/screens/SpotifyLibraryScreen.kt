@@ -67,12 +67,14 @@ fun SpotifyLibraryScreen(
 ) {
     val c = OneUi.colors
     val cookie by AppSettings.spotifySpdcToken.collectAsStateWithLifecycle()
+    val oauthToken by AppSettings.spotifyOAuthAccessToken.collectAsStateWithLifecycle()
+    val connected = oauthToken.isNotBlank() || cookie.isNotBlank()
     var playlists by remember { mutableStateOf<List<SpotifyPlaylist>>(emptyList()) }
     var loading by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
 
-    LaunchedEffect(cookie) {
-        if (cookie.isBlank()) {
+    LaunchedEffect(oauthToken, cookie) {
+        if (!connected) {
             playlists = emptyList()
             error = null
             return@LaunchedEffect
@@ -115,7 +117,7 @@ fun SpotifyLibraryScreen(
                         color = c.onSurface,
                     )
                 }
-                if (cookie.isNotBlank() && playlists.isNotEmpty()) {
+                if (connected && playlists.isNotEmpty()) {
                     Spacer(Modifier.height(4.dp))
                     Text(
                         text = "${playlists.size} playlists",
@@ -126,27 +128,27 @@ fun SpotifyLibraryScreen(
             }
         }
 
-        if (cookie.isBlank()) {
+        if (!connected) {
             item {
                 OneUiCardGroup(
                     modifier = Modifier.padding(horizontal = OneUiDimens.PageMargin),
                 ) {
                     Column(Modifier.padding(20.dp)) {
                         Text(
-                            text = stringResource(R.string.spotify_connect_subtitle),
+                            text = "Connect Spotify with official OAuth 2.0 (PKCE) to browse and play your Liked Songs and playlists.",
                             style = OneUi.type.body,
                             color = c.onSurfaceVariant,
                         )
                         Spacer(Modifier.height(16.dp))
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             OneUiCapsuleButton(
-                                text = stringResource(R.string.spotify_sign_in),
+                                text = "Connect (OAuth)",
                                 containerColor = c.spotifyGreen,
                                 contentColor = OneUiGray.G01,
                                 onClick = onOpenLogin,
                             )
                             OneUiCapsuleButton(
-                                text = stringResource(R.string.spotify_use_spdc_token),
+                                text = "Web sign-in",
                                 onClick = onOpenTokenSetup,
                             )
                         }
